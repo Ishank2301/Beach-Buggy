@@ -1,0 +1,6 @@
+{
+  "name": "Tiki Buggy",
+  "description": "Sun-drenched 3D tropical dune-buggy arcade racing across sandy beaches, wooden bridges, volcanic cliffs, and tiki coves with power-ups, drift boosts, and rival racers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
