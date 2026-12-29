@@ -44,6 +44,7 @@ export default function App() {
   const [selectedBuggy, setSelectedBuggy] = useState<BuggyId>(
     () => progressRef.current.selectedBuggy,
   );
+  const [graphicsError, setGraphicsError] = useState(false);
   const [muted, setMuted] = useState(false);
   const [hud, setHud] = useState<RaceHudSnapshot>(() => {
     const initialSim = createRaceSimulation(
@@ -64,6 +65,11 @@ export default function App() {
     if (!container) return;
 
     syncBodyState('title');
+
+    if (!document.createElement('canvas').getContext('webgl2')) {
+      setGraphicsError(true);
+      return;
+    }
 
     const engine = new BeachBuggyEngine(
       container,
@@ -152,6 +158,16 @@ export default function App() {
     },
     [],
   );
+
+  if (graphicsError) {
+    return (
+      <main className="grid min-h-dvh place-content-center bg-[#1c3d52] p-8 text-center text-white">
+        <h1 className="text-3xl font-bold">Tiki Buggy needs WebGL 2</h1>
+        <p className="mt-4 max-w-md" role="alert">Enable hardware acceleration in your browser or try a different device, then reload the game.</p>
+        <button className="mx-auto mt-6 rounded-xl bg-yellow-300 px-6 py-2 font-bold text-slate-900" onClick={() => window.location.reload()}>Reload</button>
+      </main>
+    );
+  }
 
   return (
     <main className="relative w-screen h-screen overflow-hidden bg-[#1c3d52]">
