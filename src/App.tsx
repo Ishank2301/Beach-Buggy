@@ -4,42 +4,63 @@ import { buildHudSnapshot, createRaceSimulation } from './game/simulation';
 import { BuggyId, GamePhase, RaceHudSnapshot, SavedProgress } from './game/types';
 import { GameHud } from './components/GameHud';
 
-const STORAGE_KEY = 'tiki_buggy_progress_v1';
-
-function loadSavedProgress(): SavedProgress {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      return { bestTime: null, totalCoins: 0, wins: 0, selectedBuggy: 'sandripper' };
-    }
-    const parsed = JSON.parse(raw) as Partial<SavedProgress>;
-    const validBuggy: BuggyId =
-      parsed.selectedBuggy === 'tikicrusher' || parsed.selectedBuggy === 'coraldart'
-        ? parsed.selectedBuggy
-        : 'sandripper';
-    return {
-      bestTime: typeof parsed.bestTime === 'number' ? parsed.bestTime : null,
-      totalCoins: typeof parsed.totalCoins === 'number' ? parsed.totalCoins : 0,
-      wins: typeof parsed.wins === 'number' ? parsed.wins : 0,
-      selectedBuggy: validBuggy,
-    };
-  } catch {
-    return { bestTime: null, totalCoins: 0, wins: 0, selectedBuggy: 'sandripper' };
-  }
-}
-
-function saveProgress(data: SavedProgress): void {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-  } catch {
-    // Ignore storage quota errors
-  }
-}
+type Profile = SavedProgress & { revision: number };
 
 export default function App() {
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (location.hostname === 'ishank2301.github.io') {
+      location.replace('https://ishank-tiki-buggy.vercel.app/' + location.search);
+      return;
+    }
+    const controller = new AbortController();
+    fetch('/api/progress', { signal: controller.signal, cache: 'no-store' })
+      .then(response => {
+        if (!response.ok) throw new Error();
+        return response.json();
+      })
+      .then(setProfile)
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, []);
+  if (profile) return <Race initial={profile} />;
+  return (
+    <main className="grid min-h-dvh place-content-center bg-[#1c3d52] p-8 text-center text-white">
+      <h1 className="text-3xl font-bold">Tiki Buggy</h1>
+      <p role="status">{failed ? 'Could not load your save. Check your connection.' : 'Loading your garage…'}</p>
+      {failed && <button className="mt-4 rounded-xl bg-yellow-300 p-3 font-bold text-slate-900" onClick={() => location.reload()}>Try again</button>}
+    </main>
+  );
+}
+
+function Race({ initial }: { initial: Profile }) {
+  const revision = useRef(initial.revision);
+  const saves = useRef(Promise.resolve());
+  const [saveError, setSaveError] = useState('');
+  const saveProgress = useCallback((progress: SavedProgress) => {
+    saves.current = saves.current.then(async () => {
+      try {
+        const response = await fetch('/api/progress', {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...progress, revision: revision.current }), keepalive: true,
+        });
+        if (response.status === 409) {
+          setSaveError('A newer save exists. Reload to continue.');
+          return;
+        }
+        if (!response.ok) throw new Error();
+        revision.current = (await response.json()).revision;
+        setSaveError('');
+      } catch {
+        setSaveError('Progress could not be saved. Check your connection and cookies.');
+      }
+    });
+  }, []);
+
   const mountRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<BeachBuggyEngine | null>(null);
-  const progressRef = useRef<SavedProgress>(loadSavedProgress());
+  const progressRef = useRef<SavedProgress>(initial);
 
   const [selectedBuggy, setSelectedBuggy] = useState<BuggyId>(
     () => progressRef.current.selectedBuggy,
@@ -114,14 +135,14 @@ export default function App() {
       engine.dispose();
       engineRef.current = null;
     };
-  }, [syncBodyState]);
+  }, [syncBodyState, saveProgress]);
 
   const handleSelectBuggy = useCallback((id: BuggyId) => {
     setSelectedBuggy(id);
     progressRef.current = { ...progressRef.current, selectedBuggy: id };
     saveProgress(progressRef.current);
     engineRef.current?.selectBuggy(id);
-  }, []);
+  }, [saveProgress]);
 
   const handleStartRace = useCallback(() => {
     engineRef.current?.startRace();
@@ -174,6 +195,9 @@ export default function App() {
       {/* Dedicated isolated WebGL canvas mount so React HUD updates never tear down the 3D scene */}
       <div ref={mountRef} className="fixed inset-0 w-full h-full" />
 
+      {saveError && <div role="alert" className="fixed top-2 left-2 right-16 z-50 rounded-xl bg-red-950 p-3 text-white">
+        {saveError} <button className="underline" onClick={() => location.reload()}>Reload</button>
+      </div>}
       <GameHud
         hud={hud}
         selectedBuggy={selectedBuggy}

@@ -1,16 +1,28 @@
 # Tiki Buggy
 
-**[Live Demo](https://ishank2301.github.io/Beach-Buggy/)**
+**[Live Demo](https://ishank-tiki-buggy.vercel.app/) · [API health](https://ishank-tiki-buggy.vercel.app/api/health)**
 
-Race around an island against computer-controlled buggies. Pick a buggy and press Enter to start. Steer and accelerate with WASD or the arrow keys, trigger a power-up with Space, pause with P, restart with R and mute with M. Touch controls are built in. Progress stays in local browser storage.
+Race around an island against computer-controlled buggies. Pick a buggy and press Enter to start. Steer and accelerate with WASD or the arrow keys, trigger a power-up with Space, pause with P, restart with R and mute with M. Touch controls are built in.
+
+## Saved progress
+
+React loads the garage from a same-origin FastAPI service. PostgreSQL stores the selected buggy, best race time, total coins, wins and a revision number. The service rejects writes based on an older revision. In that case, reload to see the latest save. This is personal progress, with no competitive rankings.
+
+A random HttpOnly session cookie identifies this browser. Clearing cookies or switching devices loses access to that save. The cookie expires after one year of inactivity. An authenticated same-origin `DELETE /api/progress` removes the save and cookie. Previous browser-only saves are not uploaded.
 
 ## Development
 
-Use Node.js 24 and npm. The game uses React, TypeScript, Three.js, Tailwind CSS and Vite. A WebGL 2 browser is required. No API keys, account or backend are needed. Optionally set `DISABLE_HMR=true` during development.
+Use Node.js 24, Python 3.12, PostgreSQL and a WebGL 2 browser. The game uses TypeScript, Three.js, Tailwind CSS and Vite. Set `DATABASE_URL` in the Python process environment to a private PostgreSQL database where the service can create its table. Keep the connection string out of the frontend and version control.
 
 ```sh
-npm ci
-npm run dev
+python -m pip install -r requirements.txt
+python -m uvicorn api.index:app --host 127.0.0.1 --port 8000
 ```
 
-Open http://localhost:3000. Run `npm test` for the simulator tests and `npm run lint` for type checks. Run `npm run build` and `npm run preview` to check the production bundle. Publish the contents of `dist/` at the root of the `gh-pages` branch for GitHub Pages.
+In a separate terminal run `npm ci` and `npm run dev`. Open http://localhost:3000. Vite proxies API requests to port 8000. Optionally set `DISABLE_HMR=true` during development. Run `npm test` for simulator tests, `npm run lint` for type checks and `npm run build` for a production bundle.
+
+## Hosting and verification
+
+Build with Vite and deploy `dist/`, `api/index.py`, `vercel.json` and `requirements.txt` together on Vercel. Configure `DATABASE_URL` for each environment using Neon or another PostgreSQL provider. Keep the server and client on the same origin. Confirm that `/api/health` returns HTTP 200 and reports a connected database.
+
+Install Playwright for Python and Chrome to run `python checks/browser.py`. The test uses a fresh browser session on the live deployment. It changes one selection, reloads, checks isolation and stale-write protection, then removes only its own save.
