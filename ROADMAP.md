@@ -6,11 +6,13 @@ Preserve a playable race when connectivity deteriorates and make every confirmed
 
 ## Phase 1 · Immediate hardening and technical debt
 
-- [ ] Pause queued writes after a 409. Fetch the latest garage revision, show the differences and let the player choose whether to reload. Replaying stale totals can overwrite newer progress.
-- [ ] Handle a lost response after a successful PUT. Reconcile the next GET with the pending save before allowing a retry. Keep the race usable, mark unconfirmed progress and avoid a second reward for the same finish.
-- [ ] Add an explicit erase control with confirmation. Define inactivity using a last-seen timestamp because the cookie renews on reads while the current database timestamp follows writes. Introduce a documented expiry policy and a dry-run cleanup report.
+- [x] Pause queued writes after a 409. Fetch the latest garage revision, show the differences and let the player choose whether to reload. Replaying stale totals can overwrite newer progress.
+- [x] Handle a lost response after a successful PUT. Reconcile the next GET with the pending save before allowing a retry. Keep the race usable, mark unconfirmed progress and avoid a second reward for the same finish.
+- [x] Add an explicit erase control with confirmation. Define inactivity using a last-seen timestamp because the cookie renews on reads while the current database timestamp follows writes. Introduce a documented expiry policy and a dry-run cleanup report.
 
 **Acceptance** — Test two tabs racing to save, a dropped response, a database outage, an expired cookie and deletion. One finish increments coins once. A second browser never observes the first player’s garage.
+
+**Phase 1 verification** — Run `npm test` for dropped acknowledgments, racing writers and retry safety. With an isolated PostgreSQL database set TEST_DATABASE_URL and run `python -m unittest discover -s checks`. Run `python checks/browser.py` for Chrome against production.
 
 ## Phase 2 · Production infrastructure and CI/CD
 

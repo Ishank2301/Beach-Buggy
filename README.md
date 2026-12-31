@@ -15,9 +15,11 @@ Race around an island against computer-controlled buggies. Pick a buggy and pres
 
 ## Saved progress
 
-React loads the garage from a same-origin FastAPI service. PostgreSQL stores the selected buggy, best race time, total coins, wins and a revision number. The service rejects writes based on an older revision. In that case, reload to see the latest save. This is personal progress, with no competitive rankings.
+React loads the garage from a same-origin FastAPI service. PostgreSQL stores the selected buggy, best race time, total coins, wins and a revision number. The service rejects writes based on an older revision. A conflict freezes writes and displays the stored values. Reload to adopt them or continue unsaved. After a lost response, **Check and retry** compares the server revision and totals before retrying. This is personal progress, with no competitive rankings.
 
-A random HttpOnly session cookie identifies this browser. Clearing cookies or switching devices loses access to that save. The cookie lifetime is renewed for 365 days on successful loads and saves. Expiry does not remove the database row. An authenticated same-origin `DELETE /api/progress` removes the save and cookie. Previous browser-only saves are not uploaded.
+A random HttpOnly session cookie identifies this browser. Clearing cookies or switching devices loses access to that save. The cookie lifetime is renewed for 365 days on successful loads and saves. Expiry does not remove the database row. An authenticated same-origin `DELETE /api/progress` removes the save and cookie. Pause the race and choose **Erase saved progress** to remove the current garage after confirmation. Reads and writes renew the 365-day inactivity period. Expired saves become inaccessible. Run `python checks/expired.py` with the service database environment for a read-only count of eligible rows. The report never deletes records.
+
+For database regression tests install HTTPX and set `TEST_DATABASE_URL` to a disposable PostgreSQL instance with schema creation permission. Run `python -m unittest checks.test_progress`. Previous browser-only saves are not uploaded.
 
 ## Development
 

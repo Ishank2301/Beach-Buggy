@@ -4,7 +4,7 @@ import { buildHudSnapshot, createRaceSimulation } from './game/simulation';
 import { BuggyId, GamePhase, RaceHudSnapshot, SavedProgress } from './game/types';
 import { GameHud } from './components/GameHud';
 
-type Profile = SavedProgress & { revision: number };
+import { createSaves, type Profile, type Problem } from './saves';
 
 export default function App() {
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -35,28 +35,14 @@ export default function App() {
 }
 
 function Race({ initial }: { initial: Profile }) {
-  const revision = useRef(initial.revision);
-  const saves = useRef(Promise.resolve());
-  const [saveError, setSaveError] = useState('');
-  const saveProgress = useCallback((progress: SavedProgress) => {
-    saves.current = saves.current.then(async () => {
-      try {
-        const response = await fetch('/api/progress', {
-          method: 'PUT', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...progress, revision: revision.current }), keepalive: true,
-        });
-        if (response.status === 409) {
-          setSaveError('A newer save exists. Reload to continue.');
-          return;
-        }
-        if (!response.ok) throw new Error();
-        revision.current = (await response.json()).revision;
-        setSaveError('');
-      } catch {
-        setSaveError('Progress could not be saved. Check your connection and cookies.');
-      }
-    });
-  }, []);
+  const [problem, setProblem] = useState<Problem>(null);
+  const [saves] = useState(() => createSaves(initial, setProblem));
+  const saveProgress = saves.save;
+  async function erase() {
+    if (!window.confirm('Permanently erase this browser’s garage, coins, wins and best time?')) return;
+    if (await saves.erase()) location.reload();
+    else setProblem({message:'Erase not confirmed. Reload to check your latest save.', retry:false});
+  }
 
   const mountRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<BeachBuggyEngine | null>(null);
@@ -195,9 +181,13 @@ function Race({ initial }: { initial: Profile }) {
       {/* Dedicated isolated WebGL canvas mount so React HUD updates never tear down the 3D scene */}
       <div ref={mountRef} className="fixed inset-0 w-full h-full" />
 
-      {saveError && <div role="alert" className="fixed top-2 left-2 right-16 z-50 rounded-xl bg-red-950 p-3 text-white">
-        {saveError} <button className="underline" onClick={() => location.reload()}>Reload</button>
+      {problem && <div role="alert" className="fixed top-2 left-2 right-16 z-[100] rounded-xl bg-red-950 p-3 text-white">
+        {problem.message}{' '}
+        {problem.retry && <button className="underline mr-4" onClick={saves.retry}>Check and retry</button>}
+        <button className="underline" onClick={() => location.reload()}>Reload garage</button>
       </div>}
+      {hud.phase === 'paused' && <button className="fixed bottom-4 left-4 z-[90] rounded-lg border border-white/60 bg-slate-950 px-4 py-2 text-white"
+        onClick={erase}>Erase saved progress</button>}
       <GameHud
         hud={hud}
         selectedBuggy={selectedBuggy}

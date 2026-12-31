@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "clean": "node -e \"require('node:fs').rmSync('dist', {recursive:true, force:true})\"",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/game/simulation.test.ts"
+    "test": "tsx --test src/game/simulation.test.ts src/saves.test.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

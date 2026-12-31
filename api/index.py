@@ -35,6 +35,8 @@ def database():
                 connection.execute("""CREATE TABLE IF NOT EXISTS buggy_saves (
                     player text PRIMARY KEY, data jsonb NOT NULL, revision integer NOT NULL,
                     updated_at timestamptz NOT NULL DEFAULT now())""")
+                connection.execute("""ALTER TABLE buggy_saves ADD COLUMN IF NOT EXISTS
+                    last_seen timestamptz NOT NULL DEFAULT now()""")
             ready = True
         except Exception:
             connection.close()
@@ -82,7 +84,12 @@ def health():
 def load(request: Request, response: Response):
     key = player(request, response)
     with database() as db:
-        row = db.execute("SELECT data,revision FROM buggy_saves WHERE player=%s", (key,)).fetchone()
+        row = db.execute("""UPDATE buggy_saves SET last_seen=now()
+            WHERE player=%s AND last_seen >= now()-interval '365 days'
+            RETURNING data,revision""", (key,)).fetchone()
+        if not row and db.execute("SELECT 1 FROM buggy_saves WHERE player=%s", (key,)).fetchone():
+            response.set_cookie(cookie, secrets.token_urlsafe(32), httponly=True, secure=production,
+                                samesite="strict", max_age=365 * 86400, path="/")
     return Save(**row[0], revision=row[1]) if row else Save()
 
 
@@ -97,8 +104,9 @@ def update(save: Save, request: Request, response: Response):
                 (key, payload)).fetchone()
         else:
             row = db.execute("""UPDATE buggy_saves SET data=%s::jsonb,
-                revision=revision+1, updated_at=now()
-                WHERE player=%s AND revision=%s RETURNING revision""",
+                revision=revision+1, updated_at=now(), last_seen=now()
+                WHERE player=%s AND revision=%s AND last_seen >= now()-interval '365 days'
+                RETURNING revision""",
                 (payload, key, save.revision)).fetchone()
         if not row:
             raise HTTPException(409, "Reload to read your newer save")
@@ -109,6 +117,11 @@ def update(save: Save, request: Request, response: Response):
 def remove(request: Request, response: Response):
     key = player(request, response)
     with database() as db:
+        expected = request.headers.get("if-match")
+        if expected is not None:
+            row = db.execute("SELECT revision FROM buggy_saves WHERE player=%s FOR UPDATE", (key,)).fetchone()
+            if expected != str(row[0] if row else 0):
+                raise HTTPException(409, "Garage changed. Reload before erasing.")
         db.execute("DELETE FROM buggy_saves WHERE player=%s", (key,))
     response.delete_cookie(cookie, secure=production, httponly=True, samesite="strict")
     return {"deleted": True}
