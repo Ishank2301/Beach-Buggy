@@ -4,11 +4,20 @@
 
 Race around an island against computer-controlled buggies. Pick a buggy and press Enter to start. Steer and accelerate with WASD or the arrow keys, trigger a power-up with Space, pause with P, restart with R and mute with M. Touch controls are built in.
 
+## Next-stage engineering
+
+[Engineering roadmap](ROADMAP.md)
+
+1. **Hardening** — Reconcile concurrent saves and ambiguous retries without duplicating rewards.
+2. **Delivery** — Isolate databases and run browser tests against a disposable Compose stack.
+3. **Measurement** — Compare save reliability and three-lap frame times on fixed devices.
+4. **Expansion** — Add private personal-best replays and sector splits.
+
 ## Saved progress
 
 React loads the garage from a same-origin FastAPI service. PostgreSQL stores the selected buggy, best race time, total coins, wins and a revision number. The service rejects writes based on an older revision. In that case, reload to see the latest save. This is personal progress, with no competitive rankings.
 
-A random HttpOnly session cookie identifies this browser. Clearing cookies or switching devices loses access to that save. The cookie expires after one year of inactivity. An authenticated same-origin `DELETE /api/progress` removes the save and cookie. Previous browser-only saves are not uploaded.
+A random HttpOnly session cookie identifies this browser. Clearing cookies or switching devices loses access to that save. The cookie lifetime is renewed for 365 days on successful loads and saves. Expiry does not remove the database row. An authenticated same-origin `DELETE /api/progress` removes the save and cookie. Previous browser-only saves are not uploaded.
 
 ## Development
 
@@ -23,6 +32,6 @@ In a separate terminal run `npm ci` and `npm run dev`. Open http://localhost:300
 
 ## Hosting and verification
 
-Build with Vite and deploy `dist/`, `api/index.py`, `vercel.json` and `requirements.txt` together on Vercel. Configure `DATABASE_URL` for each environment using Neon or another PostgreSQL provider. Keep the server and client on the same origin. Confirm that `/api/health` returns HTTP 200 and reports a connected database.
+Build with Vite and deploy `dist/`, `api/index.py`, `vercel.json` and `requirements.txt` together on Vercel. The current Neon connection spans deployment environments. Configure a separate `DATABASE_URL` for each environment before testing with untrusted builds. Keep the server and client on the same origin. Confirm that `/api/health` returns HTTP 200 and reports a connected database.
 
 Install Playwright for Python and Chrome to run `python checks/browser.py`. The test uses a fresh browser session on the live deployment. It changes one selection, reloads, checks isolation and stale-write protection, then removes only its own save.
