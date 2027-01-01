@@ -1,0 +1,35 @@
+name: Garage delivery
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci && npm run lint && npm test && npm run build
+      - run: echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+      - run: docker compose up -d --wait --build proxy
+      - name: Isolated database and browser checks
+        run: |
+          docker compose run --rm --no-deps --user root -v "$PWD/checks:/app/checks:ro" api sh -ec 'pip install httpx && TEST_DATABASE_URL="$DATABASE_URL" python -m unittest discover -s checks'
+          docker compose --profile test run --rm --build browser
+      - run: |
+          mkdir -p release/api
+          cp api/index.py release/api/
+          cp requirements.txt vercel.json release/
+          cp -r dist release/
+          test -s release/dist/index.html
+          ls release/dist/assets/*.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: garage
+          path: release/
+          retention-days: 14
+      - if: always()
+        run: docker compose down -v

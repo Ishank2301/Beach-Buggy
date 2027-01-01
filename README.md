@@ -37,3 +37,9 @@ In a separate terminal run `npm ci` and `npm run dev`. Open http://localhost:300
 Build with Vite and deploy `dist/`, `api/index.py`, `vercel.json` and `requirements.txt` together on Vercel. The current Neon connection spans deployment environments. Configure a separate `DATABASE_URL` for each environment before testing with untrusted builds. Keep the server and client on the same origin. Confirm that `/api/health` returns HTTP 200 and reports a connected database.
 
 Install Playwright for Python and Chrome to run `python checks/browser.py`. The test uses a fresh browser session on the live deployment. It changes one selection, reloads, checks isolation and stale-write protection, then removes only its own save.
+
+## Phase 2 operations
+
+Export a disposable alphanumeric POSTGRES_PASSWORD. Run `docker compose up -d --build --wait proxy` and `docker compose --profile test run --rm --build browser`. Use http://localhost:3000 exactly. PostgreSQL is temporary. Run `docker compose down -v` when done. The browser suite defaults to this isolated origin. Set GAME_URL and explicitly opt into ALLOW_LIVE_WRITES=1 only for a trusted HTTPS deployment.
+
+Use the verified garage artifact in a linked Vercel release directory. Production uses DATABASE_URL. Preview and development require ISOLATED_DATABASE_URL. The application does not fall back to the shared integration. Until the original Neon binding is restricted to production, do not expose previews to untrusted code. Verify cookie isolation and save reload in preview, stage a production candidate with the same files and promote only after health succeeds. Roll back by promoting the previous good deployment with a compatible schema.

@@ -1,0 +1,10 @@
+**
+!src/**
+!index.html
+!package*.json
+!tsconfig.json
+!vite.config.ts
+!requirements.txt
+!api/index.py
+!checks/browser.py
+!proxy.conf

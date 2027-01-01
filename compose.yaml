@@ -1,0 +1,39 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: \${POSTGRES_PASSWORD:?supply a disposable alphanumeric password}
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 3s
+      retries: 15
+  api:
+    build:
+      context: .
+      target: api
+    environment:
+      DATABASE_URL: postgresql://postgres:\${POSTGRES_PASSWORD}@db/postgres
+    depends_on:
+      db:
+        condition: service_healthy
+  proxy:
+    build:
+      context: .
+      target: proxy
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      api:
+        condition: service_healthy
+  browser:
+    profiles: [test]
+    build:
+      context: .
+      target: browser
+    network_mode: service:proxy
+    shm_size: 1gb
+    environment:
+      GAME_URL: http://localhost:3000
+    depends_on:
+      proxy:
+        condition: service_healthy

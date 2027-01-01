@@ -1,7 +1,13 @@
 from playwright.sync_api import sync_playwright
-base = "https://ishank-tiki-buggy.vercel.app"
+import os
+from urllib.parse import urlsplit
+base = os.getenv("GAME_URL", "http://localhost:3000").rstrip("/")
+if base != "http://localhost:3000":
+ if os.getenv("ALLOW_LIVE_WRITES") != "1" or urlsplit(base).scheme != "https":
+  raise SystemExit("Set ALLOW_LIVE_WRITES=1 for a trusted HTTPS deployment")
+live = base.startswith("https://")
 with sync_playwright() as pw:
- b=pw.chromium.launch(channel="chrome",headless=True,args=["--enable-unsafe-swiftshader"])
+ b=pw.chromium.launch(channel=os.getenv("BROWSER_CHANNEL"),headless=True,args=["--enable-unsafe-swiftshader"])
  ctx=b.new_context(viewport={"width":1280,"height":800})
  p=ctx.new_page()
  def check(response):
@@ -19,8 +25,8 @@ with sync_playwright() as pw:
  options.first.wait_for(timeout=60000)
  print("radios",options.count(),flush=True)
  assert options.first.get_attribute("aria-checked")=="true"
- cookie=next(v for v in ctx.cookies() if v['name']=='__Host-buggy')
- assert cookie["httpOnly"] and cookie["secure"] and cookie["sameSite"]=="Strict"
+ cookie=next(v for v in ctx.cookies() if v['name']==('__Host-buggy' if live else 'dev-buggy'))
+ assert cookie["httpOnly"] and cookie["secure"]==live and cookie["sameSite"]=="Strict"
  try:
   with p.expect_response(lambda r:r.request.method=="PUT" and r.url.endswith('/api/progress')) as event:
    options.nth(1).click()

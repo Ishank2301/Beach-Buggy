@@ -27,7 +27,11 @@ class Save(BaseModel):
 
 def database():
     global ready
-    connection = psycopg.connect(os.environ["DATABASE_URL"], connect_timeout=8, prepare_threshold=None)
+    # Fail closed on staged deployments. Never fall back to the production store.
+    key = "ISOLATED_DATABASE_URL" if os.getenv("VERCEL_ENV") in {"preview", "development"} else "DATABASE_URL"
+    if not os.environ.get(key):
+        raise psycopg.OperationalError("Missing database binding")
+    connection = psycopg.connect(os.environ[key], connect_timeout=8, prepare_threshold=None)
     if not ready:
         try:
             with connection.transaction():
