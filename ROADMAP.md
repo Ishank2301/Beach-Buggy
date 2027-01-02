@@ -16,11 +16,13 @@ Preserve a playable race when connectivity deteriorates and make every confirmed
 
 ## Phase 2 · Production infrastructure and CI/CD
 
-- [ ] Build Vite assets with Node 24 and assemble a Python 3.12 runtime with pinned dependencies in a multi-stage Dockerfile. Serve assets and API behind one origin. Docker Compose should start a disposable PostgreSQL instance, the API and a web proxy. Test the exact origin used by the middleware.
-- [ ] Parameterize the production URL in `checks/browser.py`. Require an explicit opt-in for live writes and guarantee cleanup on failure. GitHub Actions should run `npm ci`, `npm run lint`, `npm test`, `npm run build` and the browser suite against an ephemeral database.
+- [x] Build Vite assets with Node 24 and assemble a Python 3.12 runtime with pinned dependencies in a multi-stage Dockerfile. Serve assets and API behind one origin. Docker Compose should start a disposable PostgreSQL instance, the API and a web proxy. Test the exact origin used by the middleware.
+- [x] Parameterize the production URL in `checks/browser.py`. Require an explicit opt-in for live writes and guarantee cleanup on failure. GitHub Actions should run `npm ci`, `npm run lint`, `npm test`, `npm run build` and the browser suite against an ephemeral database.
 - [ ] Separate the shared Neon connection across Vercel production, preview and development. Rehearse the change against preview data. Promote only after the selected buggy survives reload. Retain the previous deployment and use backward-compatible schema changes for rollback.
 
 **Acceptance** — A fresh clone starts through Compose. A preview write is absent from production. Reject a build that omits the copied game assets or breaks the save contract.
+
+**Phase 2 verification** — The Compose browser verified the exact loopback origin and persisted a vehicle selection. A separate preview save returned revision 1 while the same cookie in production returned 0. The fixture was deleted. Restriction of the original integration binding remains outstanding.
 
 ## Phase 3 · Observability and benchmarking
 
